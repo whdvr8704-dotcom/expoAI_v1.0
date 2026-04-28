@@ -1,0 +1,13 @@
+# ExpoAI Python Dependencies
+# AI 出海参展服务系统
+
+# Web Framework
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.9
+
+# AI SDK (OpenAI compatible)
+openai>=1.12.0
+
+# Utilities
+python-dotenv>=1.0.0

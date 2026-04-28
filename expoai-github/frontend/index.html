@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExpoAI · AI 出海参展服务系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Inter', 'Noto Sans SC', sans-serif; background: #0f1117; color: #e2e8f0; }
+
+    .hero-bg { background: linear-gradient(135deg, #0f1117 0%, #1a1f2e 40%, #0f1117 100%); }
+    .glow-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(12px); transition: all .25s ease; }
+    .glow-card:hover { border-color: rgba(99,102,241,.45); box-shadow: 0 0 24px rgba(99,102,241,.15); transform: translateY(-2px); }
+
+    /* Agent 气泡 */
+    .agent-bubble { border-left: 3px solid var(--agent-color); background: rgba(255,255,255,0.03); }
+    .agent-bubble .agent-header { color: var(--agent-color); }
+
+    /* Markdown 渲染 */
+    .md-content h1,.md-content h2,.md-content h3 { font-weight: 600; margin: .8em 0 .4em; }
+    .md-content h2 { font-size: 1.1rem; border-bottom: 1px solid rgba(255,255,255,.1); padding-bottom: .3em; }
+    .md-content h3 { font-size: 1rem; }
+    .md-content p  { margin: .5em 0; line-height: 1.7; }
+    .md-content ul,.md-content ol { padding-left: 1.5em; margin: .4em 0; }
+    .md-content li { margin: .25em 0; line-height: 1.6; }
+    .md-content table { width: 100%; border-collapse: collapse; margin: .6em 0; font-size: .85rem; }
+    .md-content th { background: rgba(99,102,241,.2); padding: .45em .7em; text-align: left; }
+    .md-content td { padding: .4em .7em; border-bottom: 1px solid rgba(255,255,255,.06); }
+    .md-content tr:hover td { background: rgba(255,255,255,.03); }
+    .md-content code { background: rgba(255,255,255,.08); padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    .md-content pre { background: rgba(0,0,0,.35); padding: 1em; border-radius: 8px; overflow-x: auto; }
+    .md-content strong { color: #e2e8f0; }
+    .md-content blockquote { border-left: 3px solid #6366f1; padding-left: 1em; color: #94a3b8; margin: .5em 0; }
+    .md-content hr { border-color: rgba(255,255,255,.1); margin: .8em 0; }
+
+    /* 流光动画 */
+    @keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+    .typing-cursor::after { content: '▋'; animation: blink 1s step-end infinite; color: #6366f1; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* 输入框 */
+    .chat-input { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #e2e8f0; resize: none; outline: none; transition: border .2s; }
+    .chat-input:focus { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,.2); }
+
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 10px; }
+
+    /* Tab 样式 */
+    .tab-btn { transition: all .2s; border-bottom: 2px solid transparent; }
+    .tab-btn.active { border-bottom-color: #6366f1; color: #818cf8; }
+    .tab-btn:hover:not(.active) { color: #c7d2fe; }
+
+    /* 上传区域 */
+    .upload-zone { border: 2px dashed rgba(99,102,241,.4); transition: all .2s; cursor: pointer; }
+    .upload-zone:hover, .upload-zone.dragover { border-color: #6366f1; background: rgba(99,102,241,.08); }
+    .upload-zone input[type="file"] { display: none; }
+
+    /* 品级标签 */
+    .grade-a { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4); color: #f87171; }
+    .grade-b { background: rgba(234,179,8,.15); border: 1px solid rgba(234,179,8,.4); color: #fbbf24; }
+    .grade-c { background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.4); color: #60a5fa; }
+
+    /* 语音按钮 */
+    .voice-btn { transition: all .2s; }
+    .voice-btn:hover { transform: scale(1.1); }
+    .voice-btn.recording { animation: pulse-ring 1.5s infinite; color: #ef4444; }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,.5); }
+      70% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+
+    /* 文件列表 */
+    .file-item { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); border-radius: 8px; padding: .6em 1em; display: flex; align-items: center; gap: .8em; }
+    .file-item:hover { background: rgba(255,255,255,.06); }
+
+    /* 阶段卡片 */
+    .phase-card { border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 1.5rem; background: rgba(255,255,255,.03); }
+    .phase-icon { font-size: 2rem; }
+
+    /* 邮件预览 */
+    .email-preview { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 1.2rem; font-family: 'Courier New', monospace; font-size: .82rem; white-space: pre-wrap; max-height: 400px; overflow-y: auto; }
+
+    /* 进度条 */
+    .progress-bar { height: 4px; background: rgba(99,102,241,.2); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #8b5cf6); border-radius: 2px; transition: width .4s ease; }
+
+    /* 静音播放动画 */
+    @keyframes sound-wave {
+      0%,100% { transform: scaleY(0.5); }
+      50% { transform: scaleY(1); }
+    }
+    .sound-bar { width: 3px; background: #6366f1; border-radius: 2px; animation: sound-wave 0.6s ease-in-out infinite; }
+    .sound-bar:nth-child(2) { animation-delay: 0.15s; }
+    .sound-bar:nth-child(3) { animation-delay: 0.3s; }
+    .sound-bar.playing .sound-bar { animation-play-state: running; }
+    .sound-bar:not(.playing) .sound-bar { animation-play-state: paused; }
+  </style>
+</head>
+<body class="hero-bg min-h-screen">
+
+<!-- ═══════════════════════════════════════════════════
+     HEADER
+═══════════════════════════════════════════════════ -->
+<header class="border-b border-white/8 px-6 py-3 flex items-center justify-between sticky top-0 z-50 backdrop-blur-md bg-[#0f1117]/80">
+  <div class="flex items-center gap-3">
+    <div class="text-xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent tracking-tight">
+      ExpoAI
+    </div>
+    <span class="text-xs text-white/40">Multi-Agent 出海参展系统</span>
+  </div>
+  <div class="flex items-center gap-4">
+    <div class="flex items-center gap-2">
+      <div id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"></div>
+      <span id="status-text" class="text-xs text-amber-400">✨ Demo 模式</span>
+    </div>
+    <div id="agent-count" class="text-xs text-white/30">5 个 Agent</div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════
+     MAIN CONTAINER
+═══════════════════════════════════════════════════ -->
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+  <!-- 阶段导航 -->
+  <div class="mb-6">
+    <div class="flex gap-1 bg-white/5 rounded-xl p-1 border border-white/8">
+      <button class="tab-btn active flex-1 py-2.5 px-4 rounded-lg text-sm font-medium text-center" data-tab="pre">
+        <span>🎪</span> 展前规划
+      </button>
+      <button class="tab-btn flex-1 py-2.5 px-4 rounded-lg text-sm font-medium text-center" data-tab="live">
+        <span>🔧</span> 展中现场
+      </button>
+      <button class="tab-btn flex-1 py-2.5 px-4 rounded-lg text-sm font-medium text-center" data-tab="post">
+        <span>✉️</span> 展后跟进
+      </button>
+      <button class="tab-btn flex-1 py-2.5 px-4 rounded-lg text-sm font-medium text-center" data-tab="chat">
+        <span>💬</span> AI 对话
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════ 展前规划 TAB ══════ -->
+  <div id="tab-pre" class="tab-panel">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- 左侧：上传区域 -->
+      <div class="glow-card rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+          📁 上传公司及产品资料
+        </h2>
+        <p class="text-sm text-white/50 mb-4">上传公司介绍、产品手册、技术参数等资料，展总管将自动分配给知识库专员整理。</p>
+
+        <!-- 上传区域 - 改进版 -->
+        <label id="material-upload-zone" class="upload-zone rounded-xl p-8 text-center mb-4 block cursor-pointer hover:border-indigo-400 transition">
+          <input type="file" id="material-file-input" class="hidden" multiple accept=".txt,.pdf,.doc,.docx,.md" onchange="handleMaterialUpload(this.files); this.value='';">
+          <div class="text-3xl mb-2">📤</div>
+          <div class="text-sm text-white/60">点击选择文件上传</div>
+          <div class="text-xs text-white/30 mt-1">支持 .txt .md .pdf .doc .docx</div>
+        </label>
+
+        <!-- 资料类型选择 -->
+        <div class="grid grid-cols-2 gap-2 mb-4">
+          <button class="material-type-btn px-3 py-2 rounded-lg text-xs border border-white/10 hover:border-indigo-400/50 transition text-left" data-type="company_intro" onclick="selectMaterialType(this)">
+            🏢 公司介绍
+          </button>
+          <button class="material-type-btn px-3 py-2 rounded-lg text-xs border border-white/10 hover:border-indigo-400/50 transition text-left" data-type="product_catalog" onclick="selectMaterialType(this)">
+            📦 产品手册
+          </button>
+          <button class="material-type-btn px-3 py-2 rounded-lg text-xs border border-white/10 hover:border-indigo-400/50 transition text-left" data-type="certifications" onclick="selectMaterialType(this)">
+            📜 认证资料
+          </button>
+          <button class="material-type-btn px-3 py-2 rounded-lg text-xs border border-indigo-500/50 bg-indigo-500/10 selected" data-type="other" onclick="selectMaterialType(this)">
+            📄 其他资料
+          </button>
+        </div>
+
+        <!-- 已上传文件列表 -->
+        <div id="material-list" class="space-y-2">
+          <!-- JS 动态填充 -->
+        </div>
+
+        <!-- 一键分析按钮 -->
+        <button id="btn-analyze-materials" class="mt-4 w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-medium text-sm hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2" onclick="analyzeAllMaterials()" disabled>
+          <span>🧠</span> 分析所有资料 → 生成知识库
+        </button>
+        <div id="analyze-progress" class="hidden mt-3">
+          <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+          <div class="text-xs text-white/40 mt-1 text-center">知识库专员正在整理资料...</div>
+        </div>
+      </div>
+
+      <!-- 右侧：展前规划 -->
+      <div class="glow-card rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4">🎯 展前规划助手</h2>
+        <div class="space-y-3">
+          <div class="phase-card">
+            <div class="flex items-center gap-3 mb-2">
+              <span class="text-2xl">📚</span>
+              <div>
+                <div class="font-medium text-sm">知识库构建</div>
+                <div class="text-xs text-white/40">产品参数、FAQ、技术文档</div>
+              </div>
+              <div id="status-kb" class="ml-auto text-xs px-2 py-0.5 rounded-full bg-white/5 text-white/40">待执行</div>
+            </div>
+          </div>
+          <div class="phase-card">
+            <div class="flex items-center gap-3 mb-2">
+              <span class="text-2xl">📋</span>
+              <div>
+                <div class="font-medium text-sm">参展策划方案</div>
+                <div class="text-xs text-white/40">物料清单、卖点提炼、话术准备</div>
+              </div>
+              <div id="status-plan" class="ml-auto text-xs px-2 py-0.5 rounded-full bg-white/5 text-white/40">待执行</div>
+            </div>
+          </div>
+          <div class="phase-card">
+            <div class="flex items-center gap-3 mb-2">
+              <span class="text-2xl">🔧</span>
+              <div>
+                <div class="font-medium text-sm">技术问答准备</div>
+                <div class="text-xs text-white/40">多语种FAQ、现场应答话术</div>
+              </div>
+              <div id="status-tech" class="ml-auto text-xs px-2 py-0.5 rounded-full bg-white/5 text-white/40">待执行</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 快捷任务 -->
+        <div class="mt-5 pt-4 border-t border-white/8">
+          <div class="text-xs text-white/40 mb-2">💡 快捷任务</div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="quickTask('帮我整理产品参数表')" class="px-3 py-1.5 rounded-full text-xs bg-white/6 border border-white/8 hover:border-indigo-400/40 transition">整理参数表</button>
+            <button onclick="quickTask('生成展前物料清单')" class="px-3 py-1.5 rounded-full text-xs bg-white/6 border border-white/8 hover:border-indigo-400/40 transition">生成物料清单</button>
+            <button onclick="quickTask('准备德语技术FAQ')" class="px-3 py-1.5 rounded-full text-xs bg-white/6 border border-white/8 hover:border-indigo-400/40 transition">德语 FAQ</button>
+            <button onclick="quickTask('制定参展卖点')" class="px-3 py-1.5 rounded-full text-xs bg-white/6 border border-white/8 hover:border-indigo-400/40 transition">制定卖点</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ 展中现场 TAB ══════ -->
+  <div id="tab-live" class="tab-panel hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- 左侧：语音对话 -->
+      <div class="lg:col-span-2 glow-card rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold flex items-center gap-2">
+            🔧 现场技术顾问
+            <span class="text-xs px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">语音模式</span>
+          </h2>
+          <div class="flex items-center gap-2">
+            <select id="voice-lang-select" class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-white/60">
+              <option value="-zh">🇨🇳 中文</option>
+              <option value="-de">🇩🇪 Deutsch</option>
+              <option value="-ja">🇯🇵 日本語</option>
+              <option value="-ko">🇰🇷 한국어</option>
+              <option value="">🇬🇧 English</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 语音控制区 -->
+        <div class="flex flex-col items-center mb-6">
+          <button id="voice-btn" class="voice-btn w-20 h-20 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-3xl shadow-lg shadow-blue-500/30" onclick="toggleVoiceInput()">
+            🎤
+          </button>
+          <div class="text-xs text-white/40 mt-2" id="voice-status">点击开始语音输入</div>
+          <div id="voice-wave" class="flex items-end gap-0.5 h-6 mt-2 sound-bar">
+            <div class="sound-bar h-2"></div>
+            <div class="sound-bar h-4"></div>
+            <div class="sound-bar h-3"></div>
+            <div class="sound-bar h-5"></div>
+            <div class="sound-bar h-2"></div>
+          </div>
+        </div>
+
+        <!-- 文字输入 + 发送 -->
+        <div class="flex gap-2 mb-4">
+          <input id="live-input" class="chat-input flex-1 px-4 py-3 rounded-xl text-sm" placeholder="输入买家技术问题（可加 -de/-ja/-ko 切换语言）..." onkeydown="if(event.key==='Enter') sendLiveMessage()">
+          <button onclick="sendLiveMessage()" class="px-5 py-3 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 transition flex items-center gap-1">
+            发送 <span class="text-xs">→</span>
+          </button>
+        </div>
+
+        <!-- TTS 语音播放 -->
+        <div id="tts-section" class="hidden bg-white/3 rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-white/50">📢 语音播报文本</span>
+            <div class="flex gap-2">
+              <button id="btn-speak" class="text-xs px-3 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/30 transition" onclick="speakCurrentText()">
+                🔊 播放语音
+              </button>
+              <button id="btn-stop-speek" class="hidden text-xs px-3 py-1 rounded-lg bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30 transition" onclick="stopSpeaking()">
+                ⏹ 停止
+              </button>
+            </div>
+          </div>
+          <div id="tts-text" class="text-xs text-white/60 leading-relaxed font-mono"></div>
+        </div>
+
+        <!-- 技术顾问对话历史 -->
+        <div id="live-chat-history" class="mt-4 space-y-3 max-h-80 overflow-y-auto">
+          <div class="text-center text-xs text-white/30 py-8">
+            技术顾问已就绪，请输入买家问题或使用语音开始对话
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：快速参考 -->
+      <div class="glow-card rounded-2xl p-5">
+        <h3 class="font-semibold text-sm mb-3">📋 快速参考</h3>
+        <div class="space-y-2 text-xs">
+          <div class="p-3 rounded-lg bg-white/4 border border-white/6">
+            <div class="text-indigo-300 mb-1">💬 常用话术提示</div>
+            <div class="text-white/50">使用 <code class="bg-white/8 px-1 rounded">-de</code> 结尾切换德语回复</div>
+          </div>
+          <div class="p-3 rounded-lg bg-white/4 border border-white/6">
+            <div class="text-blue-300 mb-1">🎤 语音操作</div>
+            <div class="text-white/50">点击 🎤 开始录音，再次点击停止并自动发送</div>
+          </div>
+          <div class="p-3 rounded-lg bg-white/4 border border-white/6">
+            <div class="text-amber-300 mb-1">🔊 TTS 语音</div>
+            <div class="text-white/50">顾问回复后点击"播放语音"可朗读回答内容</div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-white/8">
+          <div class="text-xs text-white/40 mb-2">🌐 语言切换</div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div class="p-2 rounded-lg bg-white/4 text-center text-white/60 border border-white/6">🇨🇳 中文</div>
+            <div class="p-2 rounded-lg bg-white/4 text-center text-white/60 border border-white/6">🇩🇪 Deutsch</div>
+            <div class="p-2 rounded-lg bg-white/4 text-center text-white/60 border border-white/6">🇯🇵 日本語</div>
+            <div class="p-2 rounded-lg bg-white/4 text-center text-white/60 border border-white/6">🇰🇷 한국어</div>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <div class="text-xs text-white/40 mb-2">📚 知识库状态</div>
+          <div class="text-xs text-white/50">FutureJet-480 参数已加载</div>
+          <div class="progress-bar mt-1.5"><div class="progress-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ 展后跟进 TAB ══════ -->
+  <div id="tab-post" class="tab-panel hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- 左侧1：名片上传 + 分析 -->
+      <div class="glow-card rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+          📇 客户名片上传
+        </h2>
+        <p class="text-xs text-white/40 mb-4">上传名片图片或文本，系统自动提取信息并评定客户品级（A/B/C）。</p>
+
+        <!-- 上传名片 -->
+        <div class="upload-zone rounded-xl p-6 text-center mb-4" onclick="document.getElementById('card-file-input').click()">
+          <input type="file" id="card-file-input" accept=".jpg,.jpeg,.png,.gif,.txt,.md" onchange="handleCardUpload(this.files)">
+          <div class="text-3xl mb-2">📇</div>
+          <div class="text-sm text-white/60">上传名片</div>
+          <div class="text-xs text-white/30 mt-1">支持图片或文本</div>
+        </div>
+
+        <!-- 手动输入名片 -->
+        <div class="mb-4">
+          <div class="text-xs text-white/40 mb-2">或手动输入名片信息</div>
+          <textarea id="card-text-input" class="chat-input w-full px-3 py-2 rounded-lg text-xs" rows="4" placeholder="姓名：张三&#10;公司：XXX机械有限公司&#10;职位：技术总监&#10;邮箱：zhang@example.com"></textarea>
+          <textarea id="card-notes-input" class="chat-input w-full px-3 py-2 rounded-lg text-xs mt-2" rows="2" placeholder="备注（展会现场观察）：现场表现出强烈兴趣，询问了PEEK加工和CE认证..."></textarea>
+          <button onclick="submitCardText()" class="mt-2 w-full py-2 rounded-xl bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-500 transition">
+            分析名片
+          </button>
+        </div>
+
+        <!-- 分析结果 -->
+        <div id="card-result" class="hidden">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-sm font-medium">分析结果</span>
+            <span id="card-grade-badge" class="px-3 py-1 rounded-full text-xs font-bold grade-a">A级</span>
+          </div>
+          <div id="card-details" class="text-xs text-white/70 space-y-1 mb-3"></div>
+          <button onclick="generateEmail()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white text-sm font-medium hover:opacity-90 transition flex items-center justify-center gap-2">
+            ✉️ 生成个性化邮件
+          </button>
+        </div>
+
+        <!-- 分析进度 -->
+        <div id="card-analyze-progress" class="hidden mt-3">
+          <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+          <div class="text-xs text-white/40 mt-1 text-center">正在分析名片...</div>
+        </div>
+      </div>
+
+      <!-- 中间：名片列表 + 品级统计 -->
+      <div class="glow-card rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold">📊 客户品级统计</h2>
+          <button onclick="exportCardsCSV()" class="text-xs px-3 py-1 rounded-lg bg-white/6 border border-white/8 hover:border-indigo-400/40 transition">📥 导出</button>
+        </div>
+
+        <!-- 统计卡片 -->
+        <div class="grid grid-cols-3 gap-3 mb-5">
+          <div class="phase-card text-center py-3">
+            <div id="stat-a" class="text-2xl font-bold text-red-400">0</div>
+            <div class="text-xs text-white/40">A级</div>
+          </div>
+          <div class="phase-card text-center py-3">
+            <div id="stat-b" class="text-2xl font-bold text-amber-400">0</div>
+            <div class="text-xs text-white/40">B级</div>
+          </div>
+          <div class="phase-card text-center py-3">
+            <div id="stat-c" class="text-2xl font-bold text-blue-400">0</div>
+            <div class="text-xs text-white/40">C级</div>
+          </div>
+        </div>
+
+        <!-- 名片列表 -->
+        <div class="text-xs text-white/40 mb-2">已分析名片</div>
+        <div id="cards-list" class="space-y-2 max-h-96 overflow-y-auto">
+          <div class="text-center text-xs text-white/20 py-8">暂无名片数据</div>
+        </div>
+      </div>
+
+      <!-- 右侧：邮件预览 + 生成 -->
+      <div class="glow-card rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+          ✉️ 开发信生成
+        </h2>
+        <p class="text-xs text-white/40 mb-4">基于名片品级自动生成个性化英文开发信，并推荐最佳发送时间。</p>
+
+        <!-- 邮件模板选择 -->
+        <div class="mb-4">
+          <div class="text-xs text-white/40 mb-2">邮件类型</div>
+          <div class="flex gap-2">
+            <button id="email-type-initial" class="email-type-btn flex-1 px-3 py-2 rounded-lg text-xs border border-indigo-500/50 bg-indigo-500/10 text-center selected" onclick="selectEmailType(this, 'initial')">首次开发信</button>
+            <button class="email-type-btn flex-1 px-3 py-2 rounded-lg text-xs border border-white/10 text-center text-white/50" onclick="selectEmailType(this, 'reminder')">跟进提醒</button>
+          </div>
+        </div>
+
+        <!-- 收件人信息 -->
+        <div id="email-recipient" class="mb-4 p-3 rounded-lg bg-white/4 border border-white/6">
+          <div class="text-xs text-white/40 mb-1">收件人</div>
+          <div id="email-recipient-name" class="text-sm text-white/70">请先上传名片</div>
+        </div>
+
+        <!-- 邮件预览 -->
+        <div class="email-preview mb-4" id="email-preview">
+          <span class="text-white/30">邮件内容将在此处预览...</span>
+        </div>
+
+        <!-- 推荐发送时间 -->
+        <div id="email-timing" class="hidden mb-4 p-3 rounded-lg bg-indigo-500/8 border border-indigo-500/20">
+          <div class="text-xs text-indigo-300 mb-1">⏰ 推荐发送时间</div>
+          <div id="email-timing-text" class="text-sm text-white/70"></div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="flex gap-2">
+          <button id="btn-copy-email" onclick="copyEmail()" class="flex-1 py-2.5 rounded-xl bg-white/6 text-white/70 text-sm border border-white/10 hover:bg-white/10 transition disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+            📋 复制邮件
+          </button>
+          <button id="btn-speak-email" onclick="speakEmail()" class="flex-1 py-2.5 rounded-xl bg-white/6 text-white/70 text-sm border border-white/10 hover:bg-white/10 transition disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+            🔊 朗读邮件
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ AI 对话 TAB（原有聊天界面）════════ -->
+  <div id="tab-chat" class="tab-panel hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <!-- 左侧 Agent 列表 -->
+      <div class="glow-card rounded-2xl p-5">
+        <h3 class="font-semibold text-sm mb-3">🤖 AI 专家团队</h3>
+        <div id="agent-list" class="space-y-2">
+          <!-- JS 动态填充 -->
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-white/8">
+          <div class="text-xs text-white/40 mb-2">💡 快捷场景</div>
+          <div class="space-y-1.5 text-xs">
+            <button onclick="quickScenario(0)" class="w-full text-left px-3 py-2 rounded-lg bg-white/4 hover:bg-white/8 transition text-white/60">🎯 综合参展规划</button>
+            <button onclick="quickScenario(1)" class="w-full text-left px-3 py-2 rounded-lg bg-white/4 hover:bg-white/8 transition text-white/60">📚 整理产品知识库</button>
+            <button onclick="quickScenario(2)" class="w-full text-left px-3 py-2 rounded-lg bg-white/4 hover:bg-white/8 transition text-white/60">📋 制定参展方案</button>
+            <button onclick="quickScenario(3)" class="w-full text-left px-3 py-2 rounded-lg bg-white/4 hover:bg-white/8 transition text-white/60">🔧 多语种技术问答</button>
+            <button onclick="quickScenario(4)" class="w-full text-left px-3 py-2 rounded-lg bg-white/4 hover:bg-white/8 transition text-white/60">✉️ 展后开发信</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中间：对话区 -->
+      <div class="lg:col-span-3 glow-card rounded-2xl flex flex-col" style="height: calc(100vh - 200px);">
+        <!-- 对话头部 -->
+        <div class="px-5 py-3 border-b border-white/8 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div id="chat-agent-avatar" class="w-8 h-8 rounded-full bg-indigo-500/20 flex items-center justify-center text-sm">🎯</div>
+            <div>
+              <div id="chat-agent-name" class="text-sm font-medium">展总管</div>
+              <div id="chat-agent-desc" class="text-xs text-white/40">团队经理 · 调度中枢</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="agent-select" class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1" onchange="switchAgent(this.value)">
+              <option value="auto">🎯 展总管（自动路由）</option>
+              <option value="知识库专员">📚 知识库专员</option>
+              <option value="参展准备顾问">📋 参展准备顾问</option>
+              <option value="现场技术顾问">🔧 现场技术顾问</option>
+              <option value="展后跟进专家">✉️ 展后跟进专家</option>
+            </select>
+            <button onclick="clearChat()" class="text-xs px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/40 transition">🗑 清空</button>
+          </div>
+        </div>
+
+        <!-- Pipeline 流程图 -->
+        <div id="pipeline-vis" class="hidden px-5 py-3 bg-white/[0.02] border-b border-white/8">
+          <div class="flex items-center gap-2 text-xs text-white/40">
+            <span>🤖</span>
+            <div class="flex-1 h-px bg-white/10"></div>
+            <span id="pipe-step1" class="text-white/30">展总管</span>
+            <div class="flex-1 h-px bg-white/10"></div>
+            <span id="pipe-step2" class="text-white/30">→</span>
+            <div class="flex-1 h-px bg-white/10"></div>
+            <span id="pipe-step3" class="text-white/30"></span>
+          </div>
+        </div>
+
+        <!-- 消息列表 -->
+        <div id="messages" class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <!-- 欢迎消息 -->
+          <div class="text-center py-8">
+            <div class="text-4xl mb-3">🎯</div>
+            <div class="text-lg font-medium mb-2">ExpoAI 出海参展服务系统</div>
+            <div class="text-sm text-white/40 mb-6">5 个专家 Agent 协作，覆盖展前/展中/展后全流程</div>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button onclick="quickScenario(0)" class="px-4 py-2 rounded-xl bg-white/6 border border-white/10 text-sm text-white/60 hover:border-indigo-400/40 transition">
+                🎯 制定参展计划
+              </button>
+              <button onclick="quickScenario(1)" class="px-4 py-2 rounded-xl bg-white/6 border border-white/10 text-sm text-white/60 hover:border-indigo-400/40 transition">
+                📚 整理产品资料
+              </button>
+              <button onclick="quickScenario(3)" class="px-4 py-2 rounded-xl bg-white/6 border border-white/10 text-sm text-white/60 hover:border-indigo-400/40 transition">
+                🔧 现场技术问答
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 输入区 -->
+        <div class="px-5 py-3 border-t border-white/8">
+          <div class="flex gap-2">
+            <textarea id="msg-input" class="chat-input flex-1 px-4 py-3 rounded-xl text-sm" rows="2" placeholder="输入参展需求或问题...（如：参加德国K展，帮我制定参展计划）" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); sendMessage()}"></textarea>
+            <button id="send-btn" onclick="sendMessage()" class="px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-medium text-sm hover:opacity-90 transition flex items-center gap-1">
+              发送 <span>→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ═══════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════ -->
+<script>
+const API = window.location.origin;
+
+// ── 全局状态 ──────────────────────────────────────────────────────
+let materials = [];      // 已上传资料
+let cards = [];          // 已分析名片
+let currentCard = null;  // 当前名片
+let currentEmail = null;  // 当前邮件
+let currentVoiceText = ""; // 当前 TTS 文本
+let currentEmailType = "initial";
+let selectedMaterialType = "other";
+let isRecording = false;
+let recognition = null;
+let currentSessionId = "default";
+let materialsLoaded = false;
+
+// ── 初始化 ──────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  initHealth();
+  initAgents();
+  initTabs();
+  initDragDrop();
+  loadMaterials();
+  loadCards();
+});
+
+// ── 健康检查 ────────────────────────────────────────────────────
+async function initHealth() {
+  try {
+    const h = await fetch(`${API}/api/health`);
+    if (h.ok) {
+      const d = await h.json();
+      setStatus(true, d.mode || 'demo');
+      document.getElementById('agent-count').textContent = `${d.agents?.length || 5} 个 Agent`;
+    }
+  } catch(e) {
+    setStatus(false, 'offline');
+  }
+}
+
+function setStatus(online, mode) {
+  const dot  = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  if (online) {
+    if (mode === 'demo') {
+      dot.className  = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]';
+      text.textContent = '✨ Demo 模式（无需API Key）';
+      text.className   = 'text-xs text-amber-400';
+    } else {
+      dot.className  = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+      text.textContent = '🤖 LLM 模式（已连接AI）';
+      text.className   = 'text-xs text-emerald-400';
+    }
+  } else {
+    dot.className  = 'w-2 h-2 rounded-full bg-red-400';
+    text.textContent = '未连接';
+    text.className   = 'text-xs text-red-400';
+  }
+}
+
+// ── Agent 列表初始化 ─────────────────────────────────────────────
+async function initAgents() {
+  try {
+    const res = await fetch(`${API}/api/agents`);
+    const agents = await res.json();
+    const list = document.getElementById('agent-list');
+    list.innerHTML = '';
+    agents.forEach(a => {
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/6 transition cursor-pointer text-sm';
+      div.innerHTML = `<span>${a.avatar}</span><span style="color:${a.color}">${a.name}</span><span class="text-xs text-white/30 ml-auto">${a.desc}</span>`;
+      div.onclick = () => {
+        document.getElementById('agent-select').value = a.name;
+        switchAgent(a.name);
+        switchTab('chat');
+      };
+      list.appendChild(div);
+    });
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+// ── Tab 切换 ─────────────────────────────────────────────────────
+function initTabs() {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  const panel = document.getElementById(`tab-${tab}`);
+  if (panel) panel.classList.remove('hidden');
+}
+
+// ── 拖拽上传 ─────────────────────────────────────────────────────
+function initDragDrop() {
+  const zone = document.getElementById('material-upload-zone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    handleMaterialUpload(e.dataTransfer.files);
+  });
+}
+
+// ── 资料类型选择 ─────────────────────────────────────────────────
+function selectMaterialType(btn) {
+  document.querySelectorAll('.material-type-btn').forEach(b => {
+    b.classList.remove('border-indigo-500/50', 'bg-indigo-500/10', 'selected');
+    b.classList.add('border-white/10');
+  });
+  btn.classList.add('border-indigo-500/50', 'bg-indigo-500/10', 'selected');
+  btn.classList.remove('border-white/10');
+  selectedMaterialType = btn.dataset.type;
+}
+
+// ── 展前：上传资料 ─────────────────────────────────────────────────
+async function handleMaterialUpload(files) {
+  if (!files || files.length === 0) return;
+  for (const file of files) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('material_type', selectedMaterialType);
+    try {
+      const res = await fetch(`${API}/api/materials/upload`, { method: 'POST', body: form });
+      if (!res.ok) throw new Error('上传失败: ' + res.status);
+      const data = await res.json();
+      if (data.material) {
+        materials.push(data.material);
+        showToast('✓ ' + file.name + ' 上传成功', 'success');
+      }
+    } catch(e) { 
+      console.error(e);
+      showToast('✗ ' + file.name + ' 上传失败: ' + e.message, 'error');
+    }
+  }
+  renderMaterials();
+  document.getElementById('btn-analyze-materials').disabled = materials.length === 0;
+}
+
+// Toast通知函数
+function showToast(msg, type) {
+  const toast = document.createElement('div');
+  toast.className = 'fixed bottom-4 right-4 px-4 py-2 rounded-lg text-sm z-50 ' + 
+    (type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white');
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+async function loadMaterials() {
+  try {
+    const res = await fetch(`${API}/api/materials`);
+    const data = await res.json();
+    materials = data.materials || [];
+    renderMaterials();
+    document.getElementById('btn-analyze-materials').disabled = materials.length === 0;
+  } catch(e) { console.error(e); }
+}
+
+function renderMaterials() {
+  const list = document.getElementById('material-list');
+  if (!materials.length) {
+    list.innerHTML = '<div class="text-xs text-white/30 text-center py-4">暂无上传资料</div>';
+    return;
+  }
+  const icons = { company_intro: '🏢', product_catalog: '📦', certifications: '📜', other: '📄' };
+  list.innerHTML = materials.map(m => `
+    <div class="file-item">
+      <span>${icons[m.type] || '📄'}</span>
+      <div class="flex-1 min-w-0">
+        <div class="text-sm truncate">${m.name}</div>
+        <div class="text-xs text-white/30">${m.type} · ${(m.size/500).toFixed(0) < 1 ? '<1' : Math.round(m.size/500)}KB</div>
+      </div>
+      <button onclick="deleteMaterial('${m.id}')" class="text-white/30 hover:text-red-400 transition text-xs">✕</button>
+    </div>
+  `).join('');
+}
+
+async function deleteMaterial(id) {
+  try {
+    await fetch(`${API}/api/materials/${id}`, { method: 'DELETE' });
+    materials = materials.filter(m => m.id !== id);
+    renderMaterials();
+    document.getElementById('btn-analyze-materials').disabled = materials.length === 0;
+  } catch(e) { console.error(e); }
+}
+
+async function analyzeAllMaterials() {
+  const btn = document.getElementById('btn-analyze-materials');
+  const progress = document.getElementById('analyze-progress');
+  btn.disabled = true;
+  progress.classList.remove('hidden');
+
+  // 动画进度
+  const fill = progress.querySelector('.progress-fill');
+  let pct = 0;
+  const interval = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 15, 90);
+    fill.style.width = pct + '%';
+  }, 300);
+
+  try {
+    const res = await fetch(`${API}/api/materials/analyze`, { method: 'POST' });
+    const data = await res.json();
+    clearInterval(interval);
+    fill.style.width = '100%';
+
+    // 显示分析结果
+    setTimeout(() => {
+      progress.classList.add('hidden');
+      btn.disabled = false;
+      addSystemMessage(`✅ ${data.message}\n\n${data.summary || ''}`);
+      document.getElementById('status-kb').textContent = '✅ 已完成';
+      document.getElementById('status-kb').className = 'ml-auto text-xs px-2 py-0.5 rounded-full bg-green-500/15 text-green-400';
+    }, 1000);
+  } catch(e) {
+    clearInterval(interval);
+    progress.classList.add('hidden');
+    btn.disabled = false;
+  }
+}
+
+// ── 展中：语音对话 ─────────────────────────────────────────────────
+function toggleVoiceInput() {
+  if (isRecording) {
+    stopRecording();
+  } else {
+    startRecording();
+  }
+}
+
+function startRecording() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    alert('当前浏览器不支持语音识别，请使用 Chrome 浏览器');
+    return;
+  }
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'zh-CN';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    isRecording = true;
+    document.getElementById('voice-btn').classList.add('recording');
+    document.getElementById('voice-status').textContent = '正在聆听...';
+    document.getElementById('voice-wave').classList.add('playing');
+  };
+
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    document.getElementById('live-input').value = text;
+    isRecording = false;
+    document.getElementById('voice-btn').classList.remove('recording');
+    document.getElementById('voice-status').textContent = '已识别：' + text;
+    document.getElementById('voice-wave').classList.remove('playing');
+    sendLiveMessage();
+  };
+
+  recognition.onerror = (e) => {
+    isRecording = false;
+    document.getElementById('voice-btn').classList.remove('recording');
+    document.getElementById('voice-status').textContent = '语音识别出错';
+    document.getElementById('voice-wave').classList.remove('playing');
+  };
+
+  recognition.onend = () => {
+    isRecording = false;
+    document.getElementById('voice-btn').classList.remove('recording');
+    document.getElementById('voice-wave').classList.remove('playing');
+  };
+
+  recognition.start();
+}
+
+function stopRecording() {
+  if (recognition) recognition.stop();
+}
+
+async function sendLiveMessage() {
+  const input = document.getElementById('live-input');
+  const langSelect = document.getElementById('voice-lang-select');
+  let text = input.value.trim();
+  if (!text) return;
+
+  const lang = langSelect.value;
+  if (lang && !text.endsWith(lang)) text += ' ' + lang;
+  input.value = '';
+
+  // 显示用户消息
+  appendLiveMessage(text, 'user');
+
+  // 调用后端
+  const res = await fetch(`${API}/api/chat/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: text, target: '现场技术顾问', session_id: 'live-' + Date.now() })
+  });
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let full = '';
+
+  // 创建顾问气泡
+  const bubble = createLiveBubble('🔧 现场技术顾问', '#3b82f6');
+  const msgDiv = bubble.querySelector('.msg-content');
+  document.getElementById('live-chat-history').appendChild(bubble);
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const text = decoder.decode(value);
+    const lines = text.split('\n');
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        try {
+          const data = JSON.parse(line.slice(6));
+          if (data.type === 'chunk') {
+            full += data.text;
+            msgDiv.innerHTML = renderMarkdown(full);
+          }
+        } catch(e) {}
+      }
+    }
+  }
+
+  // 提取 TTS 文本
+  const voiceMatch = full.match(/📢[^：]*：(.+?)(?:\n|$)/);
+  if (voiceMatch) {
+    currentVoiceText = voiceMatch[1].trim();
+    document.getElementById('tts-section').classList.remove('hidden');
+    document.getElementById('tts-text').textContent = currentVoiceText;
+  }
+}
+
+function appendLiveMessage(text, role) {
+  const history = document.getElementById('live-chat-history');
+  const div = document.createElement('div');
+  div.className = 'flex ' + (role === 'user' ? 'justify-end' : 'justify-start');
+  div.innerHTML = `<div class="max-w-[80%] px-4 py-2.5 rounded-2xl text-sm ${role === 'user' ? 'bg-indigo-600 text-white' : 'bg-white/8 text-white/80'}">${escapeHtml(text)}</div>`;
+  history.appendChild(div);
+  history.scrollTop = history.scrollHeight;
+}
+
+function createLiveBubble(name, color) {
+  const div = document.createElement('div');
+  div.className = 'agent-bubble p-4 rounded-xl';
+  div.style.setProperty('--agent-color', color);
+  div.innerHTML = `
+    <div class="agent-header text-xs font-medium mb-2 flex items-center gap-2">
+      <span>🔧</span> ${name}
+    </div>
+    <div class="msg-content text-sm text-white/80 leading-relaxed"></div>
+  `;
+  return div;
+}
+
+// ── TTS 语音合成 ──────────────────────────────────────────────────
+function speakCurrentText() {
+  if (!currentVoiceText) return;
+  const btn = document.getElementById('btn-speak');
+  const stopBtn = document.getElementById('btn-stop-speek');
+  btn.classList.add('hidden');
+  stopBtn.classList.remove('hidden');
+
+  const utter = new SpeechSynthesisUtterance(currentVoiceText);
+  utter.lang = 'en-US';
+  utter.rate = 0.95;
+  utter.onend = () => {
+    btn.classList.remove('hidden');
+    stopBtn.classList.add('hidden');
+  };
+  utter.onerror = () => {
+    btn.classList.remove('hidden');
+    stopBtn.classList.add('hidden');
+  };
+  speechSynthesis.speak(utter);
+  window._currentUtter = utter;
+}
+
+function stopSpeaking() {
+  speechSynthesis.cancel();
+  document.getElementById('btn-speak').classList.remove('hidden');
+  document.getElementById('btn-stop-speek').classList.add('hidden');
+}
+
+function speakEmail() {
+  if (!currentEmail) return;
+  const btn = document.getElementById('btn-speak-email');
+  stopSpeaking();
+  const utter = new SpeechSynthesisUtterance(currentEmail.body);
+  utter.lang = 'en-US';
+  utter.rate = 0.9;
+  btn.textContent = '🔊 朗读中...';
+  utter.onend = () => { btn.textContent = '🔊 朗读邮件'; };
+  speechSynthesis.speak(utter);
+}
+
+// ── 展后：名片上传与分析 ─────────────────────────────────────────
+async function handleCardUpload(files) {
+  if (!files || files.length === 0) return;
+  const file = files[0];
+  const notes = document.getElementById('card-notes-input')?.value || '';
+
+  const form = new FormData();
+  form.append('file', file);
+  form.append('notes', notes);
+
+  await analyzeCard(form);
+}
+
+async function submitCardText() {
+  const content = document.getElementById('card-text-input').value.trim();
+  const notes = document.getElementById('card-notes-input')?.value || '';
+  if (!content) { alert('请输入名片信息'); return; }
+
+  const res = await fetch(`${API}/api/cards/analyze-text`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, notes })
+  });
+
+  const data = await res.json();
+  if (data.card) {
+    currentCard = data.card;
+    renderCardResult(data.card);
+    loadCards();
+  }
+}
+
+async function analyzeCard(form) {
+  const progress = document.getElementById('card-analyze-progress');
+  const fill = progress.querySelector('.progress-fill');
+  progress.classList.remove('hidden');
+  let pct = 0;
+  const interval = setInterval(() => {
+    pct = Math.min(pct + 20, 90);
+    fill.style.width = pct + '%';
+  }, 200);
+
+  try {
+    const res = await fetch(`${API}/api/cards/upload`, { method: 'POST', body: form });
+    const data = await res.json();
+    clearInterval(interval);
+    fill.style.width = '100%';
+    setTimeout(() => {
+      progress.classList.add('hidden');
+      if (data.card) {
+        currentCard = data.card;
+        renderCardResult(data.card);
+        loadCards();
+      }
+    }, 500);
+  } catch(e) {
+    clearInterval(interval);
+    progress.classList.add('hidden');
+  }
+}
+
+function renderCardResult(card) {
+  document.getElementById('card-result').classList.remove('hidden');
+  const gradeBadge = document.getElementById('card-grade-badge');
+  gradeBadge.textContent = card.grade + '级';
+  gradeBadge.className = `px-3 py-1 rounded-full text-xs font-bold grade-${card.grade.toLowerCase()}`;
+
+  const details = document.getElementById('card-details');
+  details.innerHTML = `
+    <div>👤 <strong>${card.name}</strong> — ${card.title}</div>
+    <div>🏢 ${card.company}</div>
+    <div>📧 ${card.email || '—'}</div>
+    <div>📱 ${card.phone || '—'}</div>
+    <div class="mt-1">🏷️ 产品兴趣：<span class="text-indigo-300">${card.interests?.join(' / ') || '通用工业品'}</span></div>
+    <div>📊 意向评分：${'⭐'.repeat(card.intent_score || 1)}</div>
+  `;
+
+  // 更新邮件收件人
+  document.getElementById('email-recipient-name').textContent = `${card.name} · ${card.company}`;
+  generateEmail();
+}
+
+async function loadCards() {
+  try {
+    const res = await fetch(`${API}/api/cards`);
+    const data = await res.json();
+    cards = data.cards || [];
+    const stats = data.stats || { A: 0, B: 0, C: 0 };
+    document.getElementById('stat-a').textContent = stats.A;
+    document.getElementById('stat-b').textContent = stats.B;
+    document.getElementById('stat-c').textContent = stats.C;
+    renderCardsList();
+  } catch(e) { console.error(e); }
+}
+
+function renderCardsList() {
+  const list = document.getElementById('cards-list');
+  if (!cards.length) {
+    list.innerHTML = '<div class="text-center text-xs text-white/20 py-8">暂无名片数据</div>';
+    return;
+  }
+  list.innerHTML = cards.map(c => `
+    <div class="file-item cursor-pointer" onclick="loadCardEmail('${c.id}')">
+      <span class="px-2 py-0.5 rounded text-xs font-bold grade-${c.grade.toLowerCase()}">${c.grade}</span>
+      <div class="flex-1 min-w-0">
+        <div class="text-sm truncate">${c.name}</div>
+        <div class="text-xs text-white/30 truncate">${c.company} · ${c.title}</div>
+      </div>
+      <div class="text-xs text-white/30">${c.interests?.[0] || ''}</div>
+    </div>
+  `).join('');
+}
+
+async function loadCardEmail(cardId) {
+  try {
+    const res = await fetch(`${API}/api/cards/${cardId}`);
+    const card = await res.json();
+    currentCard = card;
+    renderCardResult(card);
+  } catch(e) {}
+}
+
+async function generateEmail() {
+  if (!currentCard) return;
+  try {
+    const res = await fetch(`${API}/api/cards/${currentCard.id}/email?email_type=${currentEmailType}`);
+    const email = await res.json();
+    currentEmail = email;
+    renderEmailPreview(email);
+  } catch(e) {}
+}
+
+function renderEmailPreview(email) {
+  const preview = document.getElementById('email-preview');
+  preview.innerHTML = `<div class="mb-2 text-indigo-300 text-xs">Subject: ${email.subject}</div><div class="text-white/80 leading-relaxed">${email.body}</div>`;
+  document.getElementById('email-timing-text').textContent = email.recommended_send_time;
+  document.getElementById('email-timing').classList.remove('hidden');
+  document.getElementById('btn-copy-email').disabled = false;
+  document.getElementById('btn-speak-email').disabled = false;
+}
+
+function selectEmailType(btn, type) {
+  document.querySelectorAll('.email-type-btn').forEach(b => {
+    b.classList.remove('border-indigo-500/50', 'bg-indigo-500/10', 'selected');
+    b.classList.add('border-white/10', 'text-white/50');
+  });
+  btn.classList.add('border-indigo-500/50', 'bg-indigo-500/10', 'selected');
+  btn.classList.remove('border-white/10', 'text-white/50');
+  currentEmailType = type;
+  if (currentCard) generateEmail();
+}
+
+function copyEmail() {
+  if (!currentEmail) return;
+  const text = `Subject: ${currentEmail.subject}\n\n${currentEmail.body}`;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('btn-copy-email');
+    btn.textContent = '✅ 已复制';
+    setTimeout(() => { btn.textContent = '📋 复制邮件'; }, 2000);
+  });
+}
+
+function exportCardsCSV() {
+  window.open(`${API}/api/cards/export/csv`, '_blank');
+}
+
+// ── 对话功能 ──────────────────────────────────────────────────────
+async function sendMessage() {
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  const target = document.getElementById('agent-select').value;
+  addUserMessage(text);
+  showPipeline(target === 'auto');
+
+  const res = await fetch(`${API}/api/chat/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: text, target, session_id: currentSessionId })
+  });
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let activeBubbles = {};  // agent -> bubble div
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const textChunk = decoder.decode(value);
+    const lines = textChunk.split('\n');
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      try {
+        const data = JSON.parse(line.slice(6));
+        if (data.type === 'agent_start') {
+          if (!activeBubbles[data.agent]) {
+            activeBubbles[data.agent] = createBubble(data.agent, data.color, data.avatar);
+          }
+          updatePipeline(data.agent);
+        } else if (data.type === 'chunk') {
+          const b = activeBubbles[data.agent];
+          if (b) {
+            b.fullText = (b.fullText || '') + data.text;
+            b.querySelector('.msg-content').innerHTML = renderMarkdown(b.fullText);
+            scrollToBottom();
+          }
+        } else if (data.type === 'agent_done') {
+          activeBubbles[data.agent] = null;
+          updatePipelineDone(data.agent);
+        } else if (data.type === 'pipeline_done') {
+          showPipeline(false);
+        }
+      } catch(e) {}
+    }
+  }
+}
+
+function addUserMessage(text) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'flex justify-end';
+  div.innerHTML = `<div class="max-w-[70%] px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm leading-relaxed">${escapeHtml(text)}</div>`;
+  msgs.appendChild(div);
+  scrollToBottom();
+}
+
+function createBubble(agent, color, avatar) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'agent-bubble p-4 rounded-xl';
+  div.style.setProperty('--agent-color', color);
+  div.innerHTML = `
+    <div class="agent-header text-xs font-medium mb-2 flex items-center gap-2">
+      <span>${avatar || '🤖'}</span> ${agent}
+      <div class="typing-cursor ml-auto text-xs text-white/30">正在输入...</div>
+    </div>
+    <div class="msg-content text-sm text-white/80 leading-relaxed"></div>
+  `;
+  msgs.appendChild(div);
+  div.fullText = '';
+  scrollToBottom();
+  return div;
+}
+
+function showPipeline(show) {
+  const vis = document.getElementById('pipeline-vis');
+  if (show) {
+    vis.classList.remove('hidden');
+    document.getElementById('pipe-step2').textContent = '→';
+    document.getElementById('pipe-step3').textContent = '';
+  } else {
+    vis.classList.add('hidden');
+  }
+}
+
+function updatePipeline(agent) {
+  const step2 = document.getElementById('pipe-step2');
+  step2.textContent = agent;
+  step2.className = 'text-indigo-400 font-medium';
+}
+
+function updatePipelineDone(agent) {
+  document.getElementById('pipe-step3').textContent = '✅ ' + agent;
+  document.getElementById('pipe-step3').className = 'text-green-400';
+}
+
+function switchAgent(name) {
+  const agents = {
+    'auto': { avatar: '🎯', color: '#06b6d4', name: '展总管', desc: '团队经理 · 自动路由' },
+    '知识库专员': { avatar: '📚', color: '#10b981', name: '知识库专员', desc: '产品知识管理专家' },
+    '参展准备顾问': { avatar: '📋', color: '#f59e0b', name: '参展准备顾问', desc: '策展策划专家' },
+    '现场技术顾问': { avatar: '🔧', color: '#3b82f6', name: '现场技术顾问', desc: '多语种技术专家' },
+    '展后跟进专家': { avatar: '✉️', color: '#8b5cf6', name: '展后跟进专家', desc: '外贸邮件营销专家' },
+  };
+  const info = agents[name] || agents['auto'];
+  document.getElementById('chat-agent-avatar').textContent = info.avatar;
+  document.getElementById('chat-agent-avatar').style.background = info.color + '30';
+  document.getElementById('chat-agent-name').textContent = info.name;
+  document.getElementById('chat-agent-desc').textContent = info.desc;
+  currentSessionId = name + '-' + Date.now();
+}
+
+function clearChat() {
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = '';
+  addSystemMessage('🧹 对话历史已清空');
+}
+
+function addSystemMessage(html) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'text-center py-3';
+  div.innerHTML = `<div class="inline-block px-4 py-2 rounded-xl bg-white/5 text-xs text-white/40 border border-white/8">${html}</div>`;
+  msgs.appendChild(div);
+  scrollToBottom();
+}
+
+// ── 快捷场景 ─────────────────────────────────────────────────────
+const SCENARIOS = [
+  '我们是佛山未来科技，参加德国Hannover Messe，帮我制定参展计划',
+  '帮我整理FutureJet-480的产品参数表和FAQ',
+  '帮我制定参展物料清单和核心卖点',
+  'PEEK材料加工 -de',
+  '写一封展后开发信给德国客户Schmidt',
+];
+
+function quickScenario(idx) {
+  const text = SCENARIOS[idx] || SCENARIOS[0];
+  document.getElementById('msg-input').value = text;
+  if (idx === 0 || idx === 4) {
+    document.getElementById('agent-select').value = 'auto';
+    switchAgent('auto');
+  } else if (idx === 1) {
+    document.getElementById('agent-select').value = '知识库专员';
+    switchAgent('知识库专员');
+  } else if (idx === 2) {
+    document.getElementById('agent-select').value = '参展准备顾问';
+    switchAgent('参展准备顾问');
+  } else if (idx === 3) {
+    document.getElementById('agent-select').value = '现场技术顾问';
+    switchAgent('现场技术顾问');
+  }
+  switchTab('chat');
+  sendMessage();
+}
+
+function quickTask(text) {
+  document.getElementById('msg-input').value = text;
+  document.getElementById('agent-select').value = 'auto';
+  switchAgent('auto');
+  switchTab('chat');
+  sendMessage();
+}
+
+// ── 工具函数 ──────────────────────────────────────────────────────
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function renderMarkdown(text) {
+  try {
+    return marked.parse(text.replace(/\[DISPATCH:.*?\]/g, ''));
+  } catch(e) { return escapeHtml(text); }
+}
+
+function scrollToBottom() {
+  const el = document.getElementById('messages') || document.getElementById('live-chat-history');
+  if (el) el.scrollTop = el.scrollHeight;
+}
+</script>
+</body>
+</html>
